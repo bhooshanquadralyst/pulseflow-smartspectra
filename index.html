@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src blob:;">
+    <title>PulseFlow — Bio-Adaptive Focus &amp; Burnout Guard</title>
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <header>
+        <div class="brand">
+            <div class="brand-title-row">
+                <h1>PulseFlow</h1>
+                <span class="category-pill">Productivity</span>
+            </div>
+            <p class="brand-subtitle">Bio-Adaptive Focus &amp; Burnout Guard</p>
+        </div>
+        <div class="header-actions">
+            <button id="btn-demo-stress" class="btn-demo-stress" type="button" aria-pressed="false"
+                    title="Simulate a high-stress pulse spike (>= 85 BPM) for testing without a live stress response">
+                Demo: Simulate Stress Spike
+            </button>
+            <span id="status-badge" class="status status-uninitialized">Uninitialized</span>
+        </div>
+    </header>
+
+    <div id="error-banner" class="error-banner" hidden>
+        <span class="error-banner-code" id="error-code">—</span>
+        <span class="error-banner-message" id="error-message"></span>
+    </div>
+
+    <main>
+        <!-- Left column: preview + bio-adaptive dashboard + pomodoro + controls -->
+        <section class="left-col">
+            <div class="preview">
+                <video id="preview" autoplay playsinline muted></video>
+                <div id="validation" class="hint">Accept privacy notice and click <strong>Start</strong> when ready.</div>
+            </div>
+
+            <!-- Bio-Adaptive Focus Dashboard -->
+            <div class="dashboard-grid">
+                <div class="readout">
+                    <div class="readout-label">Live Pulse</div>
+                    <div class="readout-value"><span id="readout-pulse">—</span> <span class="readout-unit">BPM</span></div>
+                </div>
+                <div class="readout">
+                    <div class="readout-label">Breathing Rate</div>
+                    <div class="readout-value"><span id="readout-breathing">—</span> <span class="readout-unit">BR/min</span></div>
+                </div>
+                <div class="readout focus-status-card" id="focus-status-card" data-state="idle">
+                    <div class="focus-status-top">
+                        <span class="readout-label">Focus Status</span>
+                        <span class="focus-threshold">Threshold: &lt; 85 BPM</span>
+                    </div>
+                    <div class="focus-status-row">
+                        <span class="focus-dot" aria-hidden="true"></span>
+                        <span class="focus-status-text" id="focus-status">Awaiting Signal</span>
+                    </div>
+                    <div class="focus-status-sub" id="focus-status-sub">Start camera monitoring to track bio-adaptive focus.</div>
+                </div>
+            </div>
+
+            <!-- 25-Minute Pomodoro Focus Timer -->
+            <div class="pomodoro-card" id="pomodoro-card">
+                <div class="pomodoro-header">
+                    <span class="panel-label">Pomodoro Focus Timer</span>
+                    <span class="pomo-state-badge" id="pomo-state-badge">Ready</span>
+                </div>
+                <div class="pomodoro-body">
+                    <div class="pomo-display" id="pomo-display">25:00</div>
+                    <div class="pomo-controls">
+                        <button id="btn-pomo-toggle" type="button">Start Focus</button>
+                        <button id="btn-pomo-reset" type="button">Reset</button>
+                    </div>
+                </div>
+                <div class="pomo-progress-track">
+                    <div class="pomo-progress-fill" id="pomo-progress-fill"></div>
+                </div>
+                <div class="pomo-note" id="pomo-note">Auto-pauses if pulse reaches 85 BPM or higher.</div>
+            </div>
+
+            <div class="metrics-toggles">
+                <div class="panel-label">Measurement bundle</div>
+                <div class="toggle toggle-static">
+                    <span class="check check-on"></span>
+                    <span>Breathing <em>(always on)</em></span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="m-cardio" checked>
+                    <span>Cardio Measurements <em>(pulse rate, arterial pressure, HRV)</em></span>
+                </label>
+                <label class="toggle">
+                    <input type="checkbox" id="m-face">
+                    <span>Face Metrics <em>(landmarks, blinking, talking, expressions)</em></span>
+                </label>
+            </div>
+
+            <div class="controls">
+                <button id="btn-start" type="button" disabled>Start</button>
+                <button id="btn-stop"  type="button" disabled>Stop</button>
+                <button id="btn-reset" type="button" disabled>Reset</button>
+            </div>
+        </section>
+
+        <!-- Right column: stacked live charts ----------------------------- -->
+        <section class="right-col">
+            <div class="chart-panel">
+                <div class="chart-header">
+                    <div class="chart-title">Breathing Rate</div>
+                    <div class="chart-unit">BR/min</div>
+                </div>
+                <div class="chart-canvas-wrap">
+                    <canvas id="chart-breathing-rate"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-panel">
+                <div class="chart-header">
+                    <div class="chart-title">Breathing Pleth Waveform</div>
+                    <div class="chart-unit">raw</div>
+                </div>
+                <div class="chart-canvas-wrap">
+                    <canvas id="chart-breathing-trace"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-panel" id="panel-pulse-rate">
+                <div class="chart-header">
+                    <div class="chart-title">Pulse Rate</div>
+                    <div class="chart-unit">BPM</div>
+                </div>
+                <div class="chart-canvas-wrap">
+                    <canvas id="chart-pulse-rate"></canvas>
+                    <div class="chart-placeholder">Enable Cardio Measurements to see pulse rate + arterial pressure</div>
+                </div>
+            </div>
+
+            <div class="chart-panel" id="panel-arterial-pressure">
+                <div class="chart-header">
+                    <div class="chart-title">Arterial Pressure Trace</div>
+                    <div class="chart-unit">raw</div>
+                </div>
+                <div class="chart-canvas-wrap">
+                    <canvas id="chart-arterial-pressure"></canvas>
+                    <div class="chart-placeholder">Enable Cardio Measurements to see pulse rate + arterial pressure</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <span>PulseFlow · On-device SmartSpectra processing · No video is ever stored or uploaded.</span>
+    </footer>
+
+    <!-- 1) Startup Privacy & Data Consent Modal -->
+    <div id="consent-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+        <div class="modal-card">
+            <div class="modal-badge">Privacy &amp; Data Consent</div>
+            <h2 id="consent-title">Local, On-Device Bio-Adaptive Processing</h2>
+            <p class="modal-lead">
+                PulseFlow uses your camera via the SmartSpectra engine to measure subtle pulse and breathing signals
+                to protect your focus and prevent burnout.
+            </p>
+            <ul class="consent-list">
+                <li><strong>100% Local Camera Processing:</strong> Video frames are analyzed in memory on your device.</li>
+                <li><strong>No Video Stored:</strong> No video or images are ever recorded, saved to disk, or uploaded.</li>
+                <li><strong>Bio-Adaptive Guard:</strong> If your pulse reaches 85 BPM or higher, PulseFlow pauses your Pomodoro timer and guides you through a calming box-breathing reset.</li>
+            </ul>
+            <div class="modal-actions">
+                <button id="btn-accept-consent" class="btn-primary" type="button">Accept &amp; Continue</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3) Calming Box-Breathing Exercise Overlay -->
+    <div id="breathing-overlay" class="breathing-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="breathing-title">
+        <div class="breathing-card">
+            <div class="breathing-pill">High Stress Detected · <span id="overlay-pulse">—</span> BPM</div>
+            <h2 id="breathing-title">Pause &amp; Reset with Box Breathing</h2>
+            <p class="breathing-subtitle">
+                Your Pomodoro timer has been paused automatically. Follow the 4-4-4-4 rhythm until your heart rate settles.
+            </p>
+
+            <div class="breathing-stage">
+                <div class="breathing-ring" id="breathing-ring">
+                    <div class="breathing-box" id="breathing-box">
+                        <span class="breathing-phase" id="breathing-phase">Inhale</span>
+                        <span class="breathing-count" id="breathing-count">4</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="breathing-steps">
+                <span data-step="0" class="active">1. Inhale 4s</span>
+                <span data-step="1">2. Hold 4s</span>
+                <span data-step="2">3. Exhale 4s</span>
+                <span data-step="3">4. Hold 4s</span>
+            </div>
+
+            <div class="breathing-actions">
+                <button id="btn-dismiss-breathing" class="btn-calm" type="button">I Feel Calm — Resume Focus</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./dist/renderer.bundle.js"></script>
+</body>
+</html>
